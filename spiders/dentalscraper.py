@@ -14,7 +14,9 @@ class DentalscraperSpider(scrapy.Spider):
     ]
 
     def parse(self, response):
+        self.logger.info("Parsing category index: %s", response.url)
         links = response.css(".categoriesdesc, .col-md-3, .col-xs-6").css("a::attr(href)").extract()
+        self.logger.info("Found %d category link(s) on %s", len(links), response.url)
 
         cookies = {
             '.ASPXANONYMOUS': 'xVIn-vsM2gEkAAAAODhiODFiNWMtOTBjNy00MGVmLWFjNmUtNTQ5MDcxMmJhYzgxQcvz9xRM8kZgymXjUxUNSyY3LR81',
@@ -73,16 +75,22 @@ class DentalscraperSpider(scrapy.Spider):
         for i in links:
             scrapy.Request(i)
 
-            id = re.findall(r'\d+', i)[0]
-            title = re.findall(r"\d/([^/]+)$", i)[0]
+            id_match = re.findall(r'\d+', i)
+            title_match = re.findall(r"\d/([^/]+)$", i)
+            if not id_match or not title_match:
+                self.logger.warning("Skipping link with unexpected format: %s", i)
+                continue
+            id = id_match[0]
+            title = title_match[0]
+            self.logger.debug("Category id=%s title=%s from %s", id, title, i)
 
             headers['referer'] = "https://www.dentalcity.com/category/" + id + "/" + title
             data['param1'] = id
             new_data = urlencode(data)
-            
+
 
             for url in ajax_url:
-                print(f"opening {url}")
+                self.logger.info("Requesting subcategory product list for category id=%s: %s", id, url)
                 yield scrapy.FormRequest(
                     url,
                     headers=headers,
@@ -157,12 +165,18 @@ class DentalscraperSpider(scrapy.Spider):
         }
 
         data = response.css(".category-count a::attr(href)").extract()
+        self.logger.info("Found %d subcategory link(s) on %s", len(data), response.url)
         for i in data:
-            print(f"opening {i}")
-            id = re.findall(r'\d+', i)[0]
+            id_match = re.findall(r'\d+', i)
+            title_match = re.findall(r"\d/([^/]+)$", i)
+            if not id_match or not title_match:
+                self.logger.warning("Skipping subcategory link with unexpected format: %s", i)
+                continue
+            id = id_match[0]
             url = f"https://www.dentalcity.com/widgets-category/gethtml_productlist/{id}/html_productlist/300X210?newarrivaldays=30"
 
-            title = re.findall(r"\d/([^/]+)$", i)[0]
+            title = title_match[0]
+            self.logger.info("Requesting product list for subcategory id=%s: %s", id, url)
 
             formData['filter'] = id
             formData['hdnCategoryId'] = id
@@ -180,12 +194,18 @@ class DentalscraperSpider(scrapy.Spider):
     def parse_products(self, response):
         open_in_browser(response)
         data = response.css(".prodimage a::attr(href)").extract()
+        self.logger.info("Found %d product link(s) on %s", len(data), response.url)
         for i in data:
+            self.logger.debug("Requesting product detail page: %s", i)
             yield scrapy.Request(i, callback=self.fetch_information)
             break
+
     def fetch_information(self, response):
-        name = response.css(".desktopproductname::text").extract()[0]
+        names = response.css(".desktopproductname::text").extract()
         # sku = response.css("#skucode::text").extract()[0]
         # price = response.css(".yourpricecontainer span").css("::text").extract()[0]
-
-        print(name)
+        if not names:
+            self.logger.warning("No product name found on %s", response.url)
+            return
+        name = names[0]
+        self.logger.info("Scraped product: %s (%s)", name, response.url)

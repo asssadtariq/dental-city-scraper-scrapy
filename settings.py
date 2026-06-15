@@ -91,3 +91,28 @@ ROBOTSTXT_OBEY = False
 REQUEST_FINGERPRINTER_IMPLEMENTATION = "2.7"
 TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
 FEED_EXPORT_ENCODING = "utf-8"
+
+# Logging
+# Scrapy logs to the console by default. The settings below also persist every
+# run to its own timestamped file under logs/ so crawls can be inspected after
+# the fact. See https://docs.scrapy.org/en/latest/topics/logging.html
+import os
+from datetime import datetime
+
+LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+
+# Minimum level to record: DEBUG, INFO, WARNING, ERROR or CRITICAL.
+# Override per run from the command line, e.g. `scrapy crawl dentalscraper -L DEBUG`.
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+
+# One file per run, e.g. logs/dentalscraper-20260615-142530.log
+LOG_FILE = os.path.join(LOG_DIR, "dentalscraper-%s.log" % datetime.now().strftime("%Y%m%d-%H%M%S"))
+
+# Keep logging to the console as well as the file.
+LOG_FILE_APPEND = False
+LOG_FORMAT = "%(asctime)s [%(name)s] %(levelname)s: %(message)s"
+LOG_DATEFORMAT = "%Y-%m-%d %H:%M:%S"
+
+# Emit Scrapy's per-spider scraping stats (items scraped, requests, etc.) to the log.
+LOGSTATS_INTERVAL = 60.0
